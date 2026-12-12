@@ -49,7 +49,7 @@ esac
 # ---------- 1. create venv if missing ----------
 if [ ! -f "$VENV_DIR/bin/activate" ]; then
     echo "[1/4] Creating virtual environment at $VENV_DIR"
-    python3 -m venv "$VENV_DIR"
+    "${PYTHON_BIN:-python3.12}" -m venv "$VENV_DIR"
     FORCE_REINSTALL=1
 else
     echo "[1/4] Virtual environment exists"
@@ -115,6 +115,6 @@ echo "  Python:    $(python --version 2>&1)"
 echo "  Prefect:   $(prefect version 2>/dev/null | head -n 1 || echo unknown)"
 echo
 echo "Note: this script's env (venv, PREFECT_HOME) applies to the script only."
-echo "In your own terminal run:  source $PROJECT_ROOT/env.sh
+echo "In your own terminal run:  source $PROJECT_ROOT/env.sh"
 
 

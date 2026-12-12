@@ -2,8 +2,8 @@
 
 | Phase | Description | Status |
 |---|---|---|
-| **0** | **Project setup, environment, and repo hygiene** | **In progress (this README)** |
-| 1 | Dataset and business understanding (1.1, 1.2) | Not started |
+| 0 | Project setup, environment, and repo hygiene | ✅ |
+| 1 | Dataset and business understanding  | In progress |
 | 2 | Data pipeline: ingestion, pre-processing, EDA (1.2 to 1.4) | Not started |
 | 3 | DataOps: 3-minute schedule on Prefect (1.5) | Not started |
 | 4 | ML pipeline: two models, evaluation, MLOps (2.1 to 2.4) | Not started |
@@ -28,7 +28,7 @@ Build a cloud-based data science application that has:
 
 | Layer | Tool |
 |---|---|
-| Language | Python 3 |
+| Language | Python 3 (v3.12.x)|
 | Orchestration and dashboard | Prefect (Open Source server and UI) |
 | Data and statistics | pandas, NumPy, SciPy, statsmodels |
 | Visualization | matplotlib, seaborn |
