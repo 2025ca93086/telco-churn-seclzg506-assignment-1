@@ -1,0 +1,25 @@
+# Environment
+.venv/
+.prefect/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# Generated data and artifacts
+data/raw/*.csv
+data/processed/
+models/*.joblib
+mlruns/
+reports/figures/
+logs/
+
+# Secrets
+.env
+*.key
+
+# Evidence and deliverables
+screenshots/
+*.mp4
+
+# Keep empty folders
+!**/.gitkeep
