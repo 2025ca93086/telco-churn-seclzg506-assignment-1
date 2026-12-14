@@ -3,13 +3,13 @@
 | Phase | Description | Status |
 |---|---|---|
 | 0 | Project setup, environment, and repo hygiene | ✅ |
-| 1 | Dataset and business understanding  | In progress |
-| 2 | Data pipeline: ingestion, pre-processing, EDA (1.2 to 1.4) | Not started |
-| 3 | DataOps: 3-minute schedule on Prefect (1.5) | Not started |
+| 1 | Dataset and business understanding (1.1) | In progress |
+| 2 | Data pipeline: ingestion and pre-processing (1.2, 1.3) | ✅ |
+| 2 | Data pipeline: EDA (1.4) | Not started |
+| 3 | DataOps: 3-minute schedule on Prefect (1.5) | ✅ (EDA step to be added) |
 | 4 | ML pipeline: two models, evaluation, MLOps (2.1 to 2.4) | Not started |
 | 5 | API access to Prefect details (3.1, 3.2) | Not started |
 | 6 | Evidence, report, viva | Not started |
-
 
 ## 1. Objective
 
@@ -46,23 +46,23 @@ Exact versions are pinned in `requirements.txt` once the environment is verified
 
 ```
 telco-churn/
-├── flows/            # Prefect flows (data pipeline, ML pipeline)
-├── src/              # Task logic: ingest, preprocess, eda, train
-├── api/              # Scripts that call the Prefect API
+├── flows/data_pipeline.py  # Prefect flow and 3-minute schedule (1.5)
+├── src/ingest.py           # Ingestion (1.2)
+├── src/preprocess.py       # Pre-processing (1.3)
+├── docs/                   # Business understanding (1.1)
 ├── data/
-│   ├── raw/          # Original dataset (never modified, not committed)
-│   └── processed/    # Pipeline outputs (regenerated, not committed)
-├── models/           # Trained models (not committed)
-├── reports/figures/  # EDA and evaluation plots (regenerated)
-├── logs/             # Server logs and PID file (not committed)
-├── env.sh            # Environment variables and venv activation
-├── setup.sh          # One-command environment restore
-├── requirements.in   # Direct dependencies
-├── requirements.txt  # Pinned dependencies (after pip freeze)
-├── DATA.md           # Dataset source, license, hash, counts
+│   ├── raw/                # Original dataset (not committed)
+│   └── processed/          # Pipeline outputs (not committed)
+├── env.sh                  # Environment variables and venv activation (Linux)
+├── setup.sh                # One-command environment restore (Linux)
+├── requirements.in         # Direct dependencies
+├── requirements.txt        # Pinned dependencies
+├── DATA.md                 # Dataset source, license, hash, counts
 └── README.md
 ```
- 
+
+EDA, ML and API code is still to be added.
+
 ---
 
 ## 4. Environment and persistence rules
@@ -77,30 +77,74 @@ The lab VM only preserves `~/workspace`. Anything outside it is lost when the VM
 
 ---
 
-## 5. Quick start
+## 5. How to run the data pipeline
+
+You need Python 3.12, Git and the dataset from the source listed in `DATA.md`. Put the CSV in `data/raw/`. Do not open and save it in Excel, as this can fail the hash check.
+
+Use two terminals: one for the Prefect server and one for the pipeline. Run all commands from the project root.
+
+### Windows (PowerShell)
+
+Terminal 1:
+
+```powershell
+py -3.12 -m venv .venv
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+$env:PREFECT_HOME = "$PWD\.prefect"
+prefect server start
+```
+
+Terminal 2:
+
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+.\.venv\Scripts\Activate.ps1
+$env:PREFECT_HOME = "$PWD\.prefect"
+$env:PREFECT_API_URL = "http://127.0.0.1:4200/api"
+python -m flows.data_pipeline --once
+```
+
+### Mac
+
+Terminal 1:
 
 ```bash
-# 1. Clone (first time only)
-git clone <repo-url> ~/workspace/telco-churn
-cd ~/workspace/telco-churn
- 
-# 2. Restore the environment and start the Prefect server
-chmod +x setup.sh
-./setup.sh
- 
-# 3. Load the environment in your own terminal
+python3.12 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+export PREFECT_HOME="$PWD/.prefect"
+prefect server start
+```
+
+Terminal 2:
+
+```bash
 source env.sh
- 
-# 4. Open the dashboard
-#    UI:       http://127.0.0.1:4200
-#    API docs: http://127.0.0.1:4200/docs
+python -m flows.data_pipeline --once
 ```
 
-Other commands:
+### Linux (lab VM)
 
 ```bash
-./setup.sh --reinstall   # force a dependency reinstall
-./setup.sh --stop        # stop the background Prefect server
+./setup.sh      # creates the venv, installs packages, starts the server
+source env.sh
+python -m flows.data_pipeline --once
 ```
- 
----
+
+`./setup.sh --stop` stops the server.
+
+### Run once or on a schedule
+
+| Command | What it does |
+|---|---|
+| `python -m flows.data_pipeline --once` | Runs ingestion and pre-processing once |
+| `python -m flows.data_pipeline` | Runs them every 3 minutes until you press Ctrl+C |
+
+### What you should see
+
+- Each run ends with `Finished in state Completed()`.
+- `data/processed/churn_clean.csv`: cleaned data, for EDA.
+- `data/processed/churn_model_ready.csv`: encoded data, for ML. It is not scaled; fit any scaler on the training split only.
+- Dashboard and logs: http://127.0.0.1:4200
