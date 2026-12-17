@@ -1,4 +1,4 @@
-"""1.5 DataOps: run ingestion and pre-processing on Prefect every 3 minutes.
+"""1.5 DataOps: run ingestion, pre-processing and EDA on Prefect every 3 minutes.
 
 Run from the project root:
     python -m flows.data_pipeline --once    # single run, for testing
@@ -8,6 +8,7 @@ import sys
 
 from prefect import flow, get_run_logger, task
 
+from src.eda import is_churn, run_eda
 from src.ingest import ingest
 from src.preprocess import clean, encode, save
 
@@ -29,10 +30,20 @@ def preprocess_task(raw):
     return clean_df
 
 
+@task(name="1.4-eda")
+def eda_task(clean_df):
+    tables, figures = run_eda(clean_df)
+    logger = get_run_logger()
+    logger.info("Churn rate: %.1f%%", 100 * is_churn(clean_df).mean())
+    top = tables["categorical_tests"].iloc[0]
+    logger.info("Strongest categorical link with churn: %s (Cramer's V %.2f)",
+                top["feature"], top["cramers_v"])
+    logger.info("Saved %d charts and %d tables under reports/", len(figures), len(tables))
+
+
 @flow(name="telco-data-pipeline")
 def data_pipeline():
-    preprocess_task(ingest_task())
-    # EDA (1.4): teammate adds their task here, using the cleaned data returned above
+    eda_task(preprocess_task(ingest_task()))
 
 
 if __name__ == "__main__":
