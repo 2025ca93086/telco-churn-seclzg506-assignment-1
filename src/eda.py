@@ -1,0 +1,288 @@
+"""Exploratory data analysis of the cleaned Telco data.
+
+Runs as the 1.4-eda step of flows/data_pipeline.py, after ingestion and
+pre-processing. To run it on its own, from the project root:  python -m src.eda
+
+Writes charts to reports/figures/ and the numbers behind them to reports/tables/.
+"""
+
+import matplotlib
+
+matplotlib.use("Agg")  # draw to files; no display needed on a server
+
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+from matplotlib.colors import LinearSegmentedColormap
+from matplotlib.ticker import MultipleLocator, PercentFormatter
+from scipy import stats
+
+from src.ingest import ROOT, ingest
+from src.preprocess import clean
+
+FIGURES = ROOT / "reports" / "figures"
+TABLES = ROOT / "reports" / "tables"
+
+NUMERIC = ["tenure", "MonthlyCharges", "TotalCharges"]
+NUMERIC_LABELS = {
+    "tenure": "Tenure (months)",
+    "MonthlyCharges": "Monthly charges ($)",
+    "TotalCharges": "Total charges ($)",
+}
+TENURE_BINS = [-1, 12, 24, 48, 72]
+TENURE_LABELS = ["0-12", "13-24", "25-48", "49-72"]
+KEY_CATEGORIES = [
+    "Contract", "InternetService", "PaymentMethod",
+    "OnlineSecurity", "TechSupport", "SeniorCitizen",
+]
+
+# Colour-blind-safe pair; each outcome keeps its colour in every chart.
+BLUE, ORANGE = "#257de0", "#f47230"
+INK, MUTED, GRID, AXIS = "#191919", "#666666", "#e7e7e7", "#c2c2c2"
+SEQUENTIAL = LinearSegmentedColormap.from_list("blues", ["#cce3fd", "#257de0", "#0e3d7e"])
+DIVERGING = LinearSegmentedColormap.from_list("blue_red", ["#257de0", "#efefef", "#ec4647"])
+
+STYLE = {
+    "font.family": "sans-serif",
+    "font.sans-serif": ["Segoe UI", "DejaVu Sans"],
+    "text.color": INK,
+    "axes.labelcolor": MUTED,
+    "axes.edgecolor": AXIS,
+    "axes.titlesize": 11,
+    "axes.titleweight": "bold",
+    "axes.titlelocation": "left",
+    "axes.spines.top": False,
+    "axes.spines.right": False,
+    "axes.axisbelow": True,
+    "grid.color": GRID,
+    "xtick.color": MUTED,
+    "ytick.color": MUTED,
+    "figure.titlesize": 14,
+    "figure.titleweight": "bold",
+}
+
+
+# ---------- tables ----------
+
+def is_churn(df):
+    return df["Churn"] == "Yes"
+
+
+def categorical_columns(df):
+    return [c for c in df.columns if c not in NUMERIC + ["customerID", "Churn"]]
+
+
+def churn_rates(df):
+    """Customers and churn rate for every value of every categorical column."""
+    parts = []
+    for col in categorical_columns(df):
+        table = is_churn(df).groupby(df[col]).agg(customers="size", churn_rate="mean")
+        table = table.rename_axis("value").reset_index()
+        table.insert(0, "feature", col)
+        parts.append(table)
+    return pd.concat(parts, ignore_index=True)
+
+
+def categorical_tests(df):
+    """Chi-square test and Cramer's V (0 = no link with churn, 1 = perfect link)."""
+    rows = []
+    for col in categorical_columns(df):
+        counts = pd.crosstab(df[col], df["Churn"])
+        chi2, p, _, _ = stats.chi2_contingency(counts, correction=False)
+        v = np.sqrt(chi2 / (len(df) * (min(counts.shape) - 1)))
+        rows.append({"feature": col, "cramers_v": v, "chi2": chi2, "p_value": p})
+    return pd.DataFrame(rows).sort_values("cramers_v", ascending=False, ignore_index=True)
+
+
+def numeric_tests(df):
+    """Compare churned and retained customers on each numeric column.
+
+    Uses the Mann-Whitney U test because the columns are not normally distributed.
+    prob_churned_higher is the chance that a random churned customer has a higher
+    value than a random retained one (0.5 = no difference).
+    """
+    churned = is_churn(df)
+    rows = []
+    for col in NUMERIC:
+        a, b = df.loc[churned, col], df.loc[~churned, col]
+        u, p = stats.mannwhitneyu(a, b, alternative="two-sided")
+        q1, q3 = df[col].quantile([0.25, 0.75])
+        iqr = q3 - q1
+        outliers = ((df[col] < q1 - 1.5 * iqr) | (df[col] > q3 + 1.5 * iqr)).sum()
+        rows.append({
+            "feature": col,
+            "median_churned": a.median(),
+            "median_retained": b.median(),
+            "prob_churned_higher": u / (len(a) * len(b)),
+            "p_value": p,
+            "iqr_outliers": outliers,
+        })
+    return pd.DataFrame(rows)
+
+
+def contract_by_tenure(df):
+    """Customers and churn rate for each contract and tenure band."""
+    band = pd.cut(df["tenure"], TENURE_BINS, labels=TENURE_LABELS).rename("tenure_band")
+    grouped = is_churn(df).groupby([df["Contract"], band], observed=False)
+    return grouped.agg(customers="size", churn_rate="mean").reset_index()
+
+
+def correlations(df):
+    """Spearman correlation between the numeric columns and churn."""
+    return df[NUMERIC].assign(Churn=is_churn(df).astype(int)).corr(method="spearman")
+
+
+# ---------- charts ----------
+
+def save(fig, name):
+    path = FIGURES / name
+    fig.savefig(path, dpi=150, facecolor="white", bbox_inches="tight")
+    plt.close(fig)
+    return path
+
+
+def plot_churn_by_category(rates, overall):
+    fig, axes = plt.subplots(2, 3, figsize=(14, 6.4), sharex=True, layout="constrained")
+    for ax, col in zip(axes.flat, KEY_CATEGORIES):
+        data = rates[rates["feature"] == col].sort_values("churn_rate")
+        bars = ax.barh(data["value"], data["churn_rate"], height=0.13 * len(data), color=BLUE)
+        ax.bar_label(bars, fmt=lambda v: f"{v:.0%}", padding=4, color=INK,
+                     bbox={"facecolor": "white", "edgecolor": "none", "pad": 1})
+        ax.axvline(overall, color=MUTED, linewidth=1.5, linestyle=(0, (4, 3)), zorder=1.5)
+        ax.set_title(col)
+        ax.set_xlim(0, 0.55)
+        ax.xaxis.set_major_formatter(PercentFormatter(1))
+        ax.tick_params(length=0)
+    fig.suptitle(f"Churn rate by customer group (dashed line: overall rate, {overall:.1%})",
+                 x=0.01, ha="left")
+    return save(fig, "01_churn_by_category.png")
+
+
+def plot_numeric_distributions(df):
+    churned = is_churn(df)
+    fig, axes = plt.subplots(1, 3, figsize=(14, 4.2), layout="constrained")
+    for ax, col in zip(axes, NUMERIC):
+        bins = np.linspace(df[col].min(), df[col].max(), 25)
+        for mask, label, color in [(~churned, "Retained", BLUE), (churned, "Churned", ORANGE)]:
+            values = df.loc[mask, col]
+            # Weights make each group sum to 100%, so different sizes compare fairly.
+            share = np.full(len(values), 1 / len(values))
+            ax.hist(values, bins, weights=share, histtype="stepfilled", color=color, alpha=0.1)
+            ax.hist(values, bins, weights=share, histtype="step", color=color,
+                    linewidth=2, label=label)
+        ax.set_title(NUMERIC_LABELS[col])
+        ax.yaxis.set_major_locator(MultipleLocator(0.05))
+        ax.yaxis.set_major_formatter(PercentFormatter(1, decimals=0))
+        ax.grid(axis="y")
+        ax.tick_params(length=0)
+    axes[0].set_ylabel("Share of group")
+    handles = [plt.Line2D([], [], color=c, linewidth=2) for c in (BLUE, ORANGE)]
+    axes[-1].legend(handles, ["Retained", "Churned"], frameon=False)
+    fig.suptitle("Churned customers are newer and pay more per month", x=0.01, ha="left")
+    return save(fig, "02_numeric_distributions.png")
+
+
+def plot_contract_by_tenure(table):
+    rates = table.pivot(index="Contract", columns="tenure_band", values="churn_rate")
+    counts = table.pivot(index="Contract", columns="tenure_band", values="customers")
+    fig, ax = plt.subplots(figsize=(8.5, 3.8), layout="constrained")
+    ax.pcolormesh(rates, cmap=SEQUENTIAL, vmin=0, vmax=0.55, edgecolor="white", linewidth=2)
+    for (i, j), rate in np.ndenumerate(rates.to_numpy()):
+        ax.text(j + 0.5, i + 0.5, f"{rate:.0%}\nn = {counts.iat[i, j]:,}", ha="center",
+                va="center", color="white" if rate > 0.25 else INK)
+    ax.set_xticks(np.arange(len(rates.columns)) + 0.5, rates.columns)
+    ax.set_yticks(np.arange(len(rates.index)) + 0.5, rates.index)
+    ax.invert_yaxis()
+    ax.set_xlabel("Tenure (months)")
+    ax.spines[:].set_visible(False)
+    ax.tick_params(length=0)
+    ax.set_title("Churn rate by contract and tenure (n = customers)", fontsize=13)
+    return save(fig, "03_contract_by_tenure.png")
+
+
+def plot_association(tests):
+    data = tests.sort_values("cramers_v")
+    fig, ax = plt.subplots(figsize=(8.5, 5.8), layout="constrained")
+    bars = ax.barh(data["feature"], data["cramers_v"], height=0.55, color=BLUE)
+    ax.bar_label(bars, fmt="%.2f", padding=4, color=INK)
+    ax.set_xlabel("Cramer's V (0 = no link with churn, 1 = perfect link)")
+    ax.tick_params(length=0)
+    ax.set_title("How strongly each category is linked with churn", fontsize=13)
+    return save(fig, "04_association_with_churn.png")
+
+
+def plot_correlations(corr):
+    fig, ax = plt.subplots(figsize=(6.4, 4.8), layout="constrained")
+    mesh = ax.pcolormesh(corr, cmap=DIVERGING, vmin=-1, vmax=1, edgecolor="white", linewidth=2)
+    for (i, j), r in np.ndenumerate(corr.to_numpy()):
+        ax.text(j + 0.5, i + 0.5, f"{r:.2f}", ha="center", va="center",
+                color="white" if abs(r) > 0.7 else INK)
+    ticks = np.arange(len(corr)) + 0.5
+    ax.set_xticks(ticks, corr.columns)
+    ax.set_yticks(ticks, corr.index)
+    ax.invert_yaxis()
+    ax.spines[:].set_visible(False)
+    ax.tick_params(length=0)
+    fig.colorbar(mesh, ax=ax, shrink=0.8).outline.set_visible(False)
+    ax.set_title("Spearman correlation", fontsize=13)
+    return save(fig, "05_correlations.png")
+
+
+# ---------- entry point ----------
+
+def prepare(df):
+    """Make the cleaned data easier to read in charts. Does not change the input."""
+    df = df.copy()
+    # Pre-processing keeps SeniorCitizen as 0/1; label it like the other Yes/No columns.
+    if pd.api.types.is_numeric_dtype(df["SeniorCitizen"]):
+        df["SeniorCitizen"] = df["SeniorCitizen"].map({0: "No", 1: "Yes"})
+    return df
+
+
+def run_eda(clean_df):
+    """Create every table and chart from the cleaned data (output of src.preprocess.clean).
+
+    Returns the tables and the chart paths.
+    """
+    df = prepare(clean_df)
+    FIGURES.mkdir(parents=True, exist_ok=True)
+    TABLES.mkdir(parents=True, exist_ok=True)
+
+    tables = {
+        "summary": df[NUMERIC].describe().T.rename_axis("feature").reset_index(),
+        "churn_rates": churn_rates(df),
+        "categorical_tests": categorical_tests(df),
+        "numeric_tests": numeric_tests(df),
+        "contract_by_tenure": contract_by_tenure(df),
+        "correlations": correlations(df).rename_axis("feature").reset_index(),
+    }
+    for name, table in tables.items():
+        table.to_csv(TABLES / f"{name}.csv", index=False)
+
+    with plt.rc_context(STYLE):
+        figures = [
+            plot_churn_by_category(tables["churn_rates"], is_churn(df).mean()),
+            plot_numeric_distributions(df),
+            plot_contract_by_tenure(tables["contract_by_tenure"]),
+            plot_association(tables["categorical_tests"]),
+            plot_correlations(correlations(df)),
+        ]
+    return tables, figures
+
+
+def main():
+    df, _ = clean(ingest())
+    tables, figures = run_eda(df)
+
+    print(f"Clean data: {df.shape[0]:,} rows x {df.shape[1]} columns, "
+          f"{df.isna().sum().sum()} missing values")
+    print(f"Churn rate: {is_churn(df).mean():.1%}")
+    for name in ("numeric_tests", "categorical_tests"):
+        print(f"\n{name}")
+        print(tables[name].to_string(index=False, float_format="{:.3g}".format))
+    print(f"\nSaved {len(figures)} charts to {FIGURES}")
+    print(f"Saved {len(tables)} tables to {TABLES}")
+
+
+if __name__ == "__main__":
+    main()
