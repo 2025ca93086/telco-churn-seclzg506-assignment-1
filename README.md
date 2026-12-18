@@ -6,8 +6,8 @@
 | 1 | Dataset and business understanding (1.1) | ✅|
 | 2 | Data pipeline: ingestion and pre-processing (1.2, 1.3) | ✅ |
 | 2 | Data pipeline: EDA (1.4) | ✅ |
-| 3 | DataOps: 3-minute schedule on Prefect (1.5) | ✅ (EDA step to be added) |
-| 4 | ML pipeline: two models, evaluation, MLOps (2.1 to 2.4) | Not started |
+| 3 | DataOps: 3-minute schedule on Prefect (1.5) | ✅  |
+| 4 | ML pipeline: two models, evaluation, MLOps (2.1 to 2.4) | In progress |
 | 5 | API access to Prefect details (3.1, 3.2) | Not started |
 | 6 | Evidence, report, viva | Not started |
 
@@ -148,3 +148,13 @@ python -m flows.data_pipeline --once
 - `data/processed/churn_clean.csv`: cleaned data, for EDA.
 - `data/processed/churn_model_ready.csv`: encoded data, for ML. `Churn` is mapped to 0/1; categorical features are one-hot encoded with the first level as a reference (binary features become a single 0/1 column). This avoids inventing an order between categories and redundant dummy columns. It is not scaled; fit any scaler on the training split only.
 - Dashboard and logs: http://127.0.0.1:4200
+
+## 6. Run the ML pipeline
+
+With the environment active, run:
+
+```bash
+python -m flows.ml_pipeline
+```
+
+The flow compares Logistic Regression and Random Forest using training-only cross-validation to choose decision thresholds, then reports final metrics on the held-out test split. See [`docs/ml.md`](docs/ml.md) for model rationale, evaluation details, and output paths.

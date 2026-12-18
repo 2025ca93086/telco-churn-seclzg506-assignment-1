@@ -1,6 +1,7 @@
 # Environment
 .venv/
 .prefect/
+.idea/
 __pycache__/
 *.pyc
 .ipynb_checkpoints/
@@ -11,6 +12,7 @@ data/processed/
 models/*.joblib
 mlruns/
 reports/figures/
+reports/tables/*.csv
 logs/
 
 # Secrets
