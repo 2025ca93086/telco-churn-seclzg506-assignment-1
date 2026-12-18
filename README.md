@@ -3,9 +3,9 @@
 | Phase | Description | Status |
 |---|---|---|
 | 0 | Project setup, environment, and repo hygiene | ✅ |
-| 1 | Dataset and business understanding (1.1) | In progress |
+| 1 | Dataset and business understanding (1.1) | ✅|
 | 2 | Data pipeline: ingestion and pre-processing (1.2, 1.3) | ✅ |
-| 2 | Data pipeline: EDA (1.4) | Not started |
+| 2 | Data pipeline: EDA (1.4) | ✅ |
 | 3 | DataOps: 3-minute schedule on Prefect (1.5) | ✅ (EDA step to be added) |
 | 4 | ML pipeline: two models, evaluation, MLOps (2.1 to 2.4) | Not started |
 | 5 | API access to Prefect details (3.1, 3.2) | Not started |

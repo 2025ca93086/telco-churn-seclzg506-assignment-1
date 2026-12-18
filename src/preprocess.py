@@ -14,9 +14,15 @@ def clean(df: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
     text_cols = df.select_dtypes(include="object").columns
     df[text_cols] = df[text_cols].apply(lambda s: s.str.strip())
 
+    # Treat unavailable service options as the same negative response as "No".
+    service_labels = {"No internet service": "No", "No phone service": "No"}
+    service_values_collapsed = int(df.isin(service_labels).sum().sum())
+    df = df.replace(service_labels)
+
     # TotalCharges is read as text; blanks belong to brand-new customers (tenure = 0)
     df["TotalCharges"] = pd.to_numeric(df["TotalCharges"], errors="coerce")
     blank = df["TotalCharges"].isna()
+    missing_before_imputation = df.isna().sum().astype(int).to_dict()
     if not (df.loc[blank, "tenure"] == 0).all():
         raise ValueError("Found missing TotalCharges for a customer with tenure > 0")
     df.loc[blank, "TotalCharges"] = 0.0
@@ -28,6 +34,8 @@ def clean(df: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
         "rows": len(df),
         "total_charges_filled": int(blank.sum()),
         "duplicate_ids_removed": duplicates,
+        "service_values_collapsed": service_values_collapsed,
+        "missing_before_imputation": missing_before_imputation,
         "missing_after_cleaning": int(df.isna().sum().sum()),
     }
     return df, report

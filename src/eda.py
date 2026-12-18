@@ -249,6 +249,10 @@ def run_eda(clean_df):
     TABLES.mkdir(parents=True, exist_ok=True)
 
     tables = {
+        "data_types": pd.DataFrame({
+            "feature": clean_df.columns,
+            "dtype": clean_df.dtypes.astype(str).values,
+        }),
         "summary": df[NUMERIC].describe().T.rename_axis("feature").reset_index(),
         "churn_rates": churn_rates(df),
         "categorical_tests": categorical_tests(df),
@@ -277,6 +281,8 @@ def main():
     print(f"Clean data: {df.shape[0]:,} rows x {df.shape[1]} columns, "
           f"{df.isna().sum().sum()} missing values")
     print(f"Churn rate: {is_churn(df).mean():.1%}")
+    print("\ndata types")
+    print(tables["data_types"].to_string(index=False))
     for name in ("numeric_tests", "categorical_tests"):
         print(f"\n{name}")
         print(tables[name].to_string(index=False, float_format="{:.3g}".format))

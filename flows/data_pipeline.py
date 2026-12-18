@@ -26,6 +26,11 @@ def preprocess_task(raw):
     model_df = encode(clean_df)
     save(clean_df, model_df)
     get_run_logger().info("Cleaning report: %s", report)
+    get_run_logger().info("Dropped customerID from cleaned data")
+    get_run_logger().info(
+        "Missing values per column before imputation:\n%s",
+        report["missing_before_imputation"],
+    )
     get_run_logger().info("Model-ready data: %d rows x %d columns", *model_df.shape)
     return clean_df
 
@@ -35,6 +40,7 @@ def eda_task(clean_df):
     tables, figures = run_eda(clean_df)
     logger = get_run_logger()
     logger.info("Churn rate: %.1f%%", 100 * is_churn(clean_df).mean())
+    logger.info("Data types:\n%s", tables["data_types"].to_string(index=False))
     top = tables["categorical_tests"].iloc[0]
     logger.info("Strongest categorical link with churn: %s (Cramer's V %.2f)",
                 top["feature"], top["cramers_v"])
