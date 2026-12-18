@@ -146,5 +146,5 @@ python -m flows.data_pipeline --once
 
 - Each run ends with `Finished in state Completed()`.
 - `data/processed/churn_clean.csv`: cleaned data, for EDA.
-- `data/processed/churn_model_ready.csv`: encoded data, for ML. It is not scaled; fit any scaler on the training split only.
+- `data/processed/churn_model_ready.csv`: encoded data, for ML. `Churn` is mapped to 0/1; categorical features are one-hot encoded with the first level as a reference (binary features become a single 0/1 column). This avoids inventing an order between categories and redundant dummy columns. It is not scaled; fit any scaler on the training split only.
 - Dashboard and logs: http://127.0.0.1:4200

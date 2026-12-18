@@ -42,7 +42,13 @@ def clean(df: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
 
 
 def encode(df: pd.DataFrame) -> pd.DataFrame:
-    """Target to 0/1 and one-hot features. No scaling here: fit it on the training split only."""
+    """Encode the target and categorical features for modelling.
+
+    Churn is mapped to 0/1. One-hot encoding avoids imposing an artificial order
+    on categories; dropping the first level provides a reference and avoids
+    redundant dummy columns. Binary categories therefore become one 0/1 column.
+    Scaling is left to the ML pipeline, fitted on the training split only.
+    """
     df = df.copy()
     df["Churn"] = df["Churn"].map({"Yes": 1, "No": 0})
     return pd.get_dummies(df, drop_first=True, dtype=int)

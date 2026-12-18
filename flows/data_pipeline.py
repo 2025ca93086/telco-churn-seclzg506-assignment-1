@@ -7,6 +7,7 @@ Run from the project root:
 import sys
 
 from prefect import flow, get_run_logger, task
+from prefect.artifacts import create_markdown_artifact
 
 from src.eda import is_churn, run_eda
 from src.ingest import ingest
@@ -39,12 +40,50 @@ def preprocess_task(raw):
 def eda_task(clean_df):
     tables, figures = run_eda(clean_df)
     logger = get_run_logger()
-    logger.info("Churn rate: %.1f%%", 100 * is_churn(clean_df).mean())
+    churn_rate = is_churn(clean_df).mean()
+    logger.info("Churn rate: %.1f%%", 100 * churn_rate)
     logger.info("Data types:\n%s", tables["data_types"].to_string(index=False))
     top = tables["categorical_tests"].iloc[0]
     logger.info("Strongest categorical link with churn: %s (Cramer's V %.2f)",
                 top["feature"], top["cramers_v"])
     logger.info("Saved %d charts and %d tables under reports/", len(figures), len(tables))
+
+    tenure_rows = "\n".join(
+        f"| {row.tenure_band} | {row.customers:,} | {row.churn_rate:.1%} |"
+        for row in tables["tenure_churn_rates"].itertuples(index=False)
+    )
+    artifact_markdown = f"""# Telco churn EDA summary
+
+| Metric | Result |
+|---|---:|
+| Clean customers | {len(clean_df):,} |
+| Features | {clean_df.shape[1]} |
+| Missing values after cleaning | {int(clean_df.isna().sum().sum())} |
+| Overall churn rate | {churn_rate:.1%} |
+
+## Strongest categorical association with churn
+
+**{top['feature']}** (bias-corrected Cramér's V = {top['cramers_v']:.3f};
+p = {top['p_value']:.3g}).
+
+## Churn by tenure group
+
+| Tenure (months) | Customers | Churn rate |
+|---|---:|---:|
+{tenure_rows}
+
+## Generated charts
+
+{chr(10).join(f"- `reports/figures/{path.name}`" for path in figures)}
+
+Detailed tables are saved under `reports/tables/`.
+"""
+    create_markdown_artifact(
+        markdown=artifact_markdown,
+        key="telco-eda-summary",
+        description="Headline data-quality, churn, association, and tenure results from EDA.",
+    )
+    logger.info("Published Prefect artifact: telco-eda-summary")
 
 
 @flow(name="telco-data-pipeline")
