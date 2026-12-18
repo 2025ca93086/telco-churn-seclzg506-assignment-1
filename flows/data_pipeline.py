@@ -95,4 +95,4 @@ if __name__ == "__main__":
     if "--once" in sys.argv:
         data_pipeline()
     else:
-        data_pipeline.serve(name="data-pipeline-every-3-min", interval=180, limit=1)
+        data_pipeline.serve(name="data-pipeline-every-3-min", cron="*/3 * * * *", limit=1)
