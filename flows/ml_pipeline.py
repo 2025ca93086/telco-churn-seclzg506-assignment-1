@@ -1,10 +1,18 @@
 """Train and evaluate the Logistic Regression and Random Forest churn models."""
 
+import json
+
 from prefect import flow, get_run_logger, task
 from prefect.artifacts import create_markdown_artifact
 
 from src.ingest import ingest
-from src.model import FIGURES_DIR, MIN_PRECISION, RESULTS_FILE, ROC_CURVE_FILE, train_and_evaluate
+from src.model import (
+    FIGURES_DIR,
+    MIN_PRECISION,
+    RESULTS_FILE,
+    ROC_CURVE_FILE,
+    train_and_evaluate,
+)
 from src.preprocess import clean
 
 
@@ -18,8 +26,9 @@ def prepare_data_task():
 
 @task(name="2.2-train-and-evaluate")
 def train_evaluate_task(clean_df):
-    results, selected_model = train_and_evaluate(clean_df)
+    results, selected_model, drift_report = train_and_evaluate(clean_df)
     logger = get_run_logger()
+    logger.info("Data drift check: %s", json.dumps(drift_report, sort_keys=True))
     winner = results.loc[results["selected_by_cv"]].iloc[0]
     logger.info(
         "Winner: %s — highest training CV F2 (%.3f) among models meeting "
@@ -31,6 +40,25 @@ def train_evaluate_task(clean_df):
     logger.info("Test-set comparison:\n%s", results.to_string(index=False))
     logger.info("Saved model comparison to %s", RESULTS_FILE)
     logger.info("Saved test-set plots under %s", FIGURES_DIR)
+
+    test_metric_columns = [
+        "test_accuracy",
+        "test_precision",
+        "test_recall",
+        "test_f1",
+        "test_roc_auc",
+    ]
+    for row in results.itertuples(index=False):
+        metric_record = {
+            "event": "held_out_test_metrics",
+            "model_name": row.model,
+            "metric_scope": "held_out_test",
+            **{
+                column: float(getattr(row, column))
+                for column in test_metric_columns
+            },
+        }
+        logger.info(json.dumps(metric_record, sort_keys=True))
 
     artifact_columns = [
         "model", "selected_by_cv", "selection_reason", "threshold", "cv_precision",
@@ -51,6 +79,33 @@ def train_evaluate_task(clean_df):
             for row in results[artifact_columns].itertuples(index=False, name=None)
         )
     )
+    test_metrics_table = (
+        "| Model | Accuracy | Precision | Recall | F1 | ROC-AUC |\n"
+        "|---|---:|---:|---:|---:|---:|\n"
+        + "\n".join(
+            "| " + " | ".join(
+                [str(row.model)]
+                + [f"{getattr(row, column):.3f}" for column in test_metric_columns]
+            ) + " |"
+            for row in results.itertuples(index=False)
+        )
+    )
+    drift_feature_rows = "\n".join(
+        "| {feature} | {training_mean:.3f} | {incoming_mean:.3f} | "
+        "{shift} | {status} |".format(
+            feature=feature,
+            training_mean=values["training_mean"],
+            incoming_mean=values["incoming_mean"],
+            shift=(
+                f"{values['standardized_mean_shift']:.3f} SD"
+                if values["standardized_mean_shift"] is not None
+                else "undefined (zero baseline variance)"
+            ),
+            status="Drift" if values["drift_detected"] else "OK",
+        )
+        for feature, values in drift_report["features"].items()
+    )
+    drift_status = "Drift detected" if drift_report["drift_detected"] else "No drift detected"
     artifact = f"""# Churn model comparison
 
 Models: class-weighted Logistic Regression (scaled numeric features) and
@@ -60,7 +115,29 @@ the stratified training set, maximizing F2 subject to training precision
 >= {MIN_PRECISION:.2f} where achievable. The held-out 30% test set was used
 only for the final metrics below.
 
+## Held-out test metrics per model
+
+{test_metrics_table}
+
+## Full comparison
+
 {artifact_table}
+
+## Training-baseline drift check
+
+**Result:** {drift_status}. Incoming feature means are compared with the
+stratified training partition; a feature is flagged above
+{drift_report['feature_mean_threshold_standard_deviations']:.2f} training standard
+deviations. Churn balance is flagged when its absolute change exceeds
+{drift_report['churn_rate_threshold_percentage_points']:.1%}.
+
+| Numeric feature | Training mean | Incoming mean | Mean shift | Result |
+|---|---:|---:|---:|---|
+{drift_feature_rows}
+
+| Measure | Training | Incoming | Difference | Result |
+|---|---:|---:|---:|---|
+| Churn rate | {drift_report['class_balance']['training_churn_rate']:.1%} | {drift_report['class_balance']['incoming_churn_rate']:.1%} | {drift_report['class_balance']['difference']:+.1%} | {"Drift" if drift_report['class_balance']['drift_detected'] else "OK"} |
 
 **Winner: {selected_model}.** Its training CV precision was {winner['cv_precision']:.3f}
 and recall was {winner['cv_recall']:.3f}. It met the {MIN_PRECISION:.2f} precision

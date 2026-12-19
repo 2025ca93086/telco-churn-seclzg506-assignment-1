@@ -33,7 +33,7 @@ Build a cloud-based data science application that has:
 | Data and statistics | pandas, NumPy, SciPy, statsmodels |
 | Visualization | matplotlib, seaborn |
 | Machine learning | scikit-learn, joblib |
-| Experiment tracking | MLflow (if available in the lab) or Prefect artifacts |
+| Experiment tracking | MLflow local file store and Prefect artifacts |
 | API access | Prefect REST API plus `requests` |
 | Version control | Git |
 
@@ -158,3 +158,5 @@ python -m flows.ml_pipeline
 ```
 
 The flow compares Logistic Regression and Random Forest using training-only cross-validation to choose decision thresholds, then reports final metrics on the held-out test split. See [`docs/ml.md`](docs/ml.md) for model rationale, evaluation details, and output paths.
+
+Each model run logs its parameters, CV/test metrics, fitted model, and confusion-matrix plot to the `telco-churn` MLflow experiment stored in `mlruns/`. To compare runs in the UI after training, run `mlflow ui --backend-store-uri file:./mlruns --host 127.0.0.1 --port 5000` from the project root and open <http://127.0.0.1:5000>.

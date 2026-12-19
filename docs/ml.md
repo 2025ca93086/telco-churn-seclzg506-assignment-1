@@ -25,6 +25,20 @@ Five-fold stratified out-of-fold predictions on the training partition select ea
 
 The flow saves fitted pipelines with an explicit version suffix as `models/logistic_regression_v1.joblib` and `models/random_forest_v1.joblib`; increment the version when publishing a new model generation so earlier files remain available. Test metrics are saved to `reports/tables/model_comparison.csv`. The flow publishes the comparison and model-selection rationale as the `telco-model-comparison` Prefect artifact.
 
+## MLflow tracking and run comparison
+
+Each execution creates one MLflow run per trained model in the `telco-churn` experiment. The local file-backed tracking store is `<project-root>/mlruns` (the resolved `file://` URI is anchored to the repository, so it works independently of the current directory). Each run records model and split/CV parameters, training-CV and held-out test metrics, the fitted scikit-learn pipeline, and that model's confusion-matrix plot. The CV winner is tagged `selected_by_cv=true`; the untrained always-predict-No baseline remains in the comparison CSV and Prefect artifact, not as a logged model run.
+
+Each flow run also checks the cleaned incoming batch against its stratified training partition. It compares means for `tenure`, `MonthlyCharges`, and `TotalCharges` using a 0.2-training-standard-deviation alert threshold, and compares churn prevalence using a 5-percentage-point alert threshold. The overall result and individual baseline/incoming values are logged in Prefect, the comparison artifact, and each MLflow run (`drift/drift_check.json` plus drift metrics). This is a batch-vs-training diagnostic; it does not replace monitoring against a fixed production reference population.
+
+After running the pipeline, start the MLflow UI from the project root:
+
+```bash
+mlflow ui --backend-store-uri file:./mlruns --host 127.0.0.1 --port 5000
+```
+
+Open <http://127.0.0.1:5000>, select the `telco-churn` experiment, and compare the Logistic Regression and Random Forest runs using their `test_recall`, `test_f1`, and other logged metrics. Run history and artifacts persist in `mlruns/`.
+
 The held-out test results include accuracy, precision, recall, F1, F2, ROC-AUC, and average precision (PR-AUC). The comparison also includes a naive baseline that predicts every customer will stay. Accuracy is reported for completeness but is not a selection metric because the churn classes are imbalanced; the baseline can achieve reasonable accuracy while having zero recall and F1 for churn.
 
 The flow saves confusion-matrix plots for each model and an ROC curve comparing both models on the held-out test set under `reports/figures/`. Confusion matrices use each model's threshold chosen from training-only cross-validation; the ROC plot uses test probabilities across all possible thresholds.
