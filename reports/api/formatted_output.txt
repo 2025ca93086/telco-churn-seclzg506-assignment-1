@@ -1,0 +1,46 @@
+Prefect API: http://127.0.0.1:4200/api    fetched 2026-12-19 12:16:58 (local time)
+
+FLOWS  (POST /flows/filter)
++---------------------+--------------------------------------+---------------------+
+| name                | id                                   | created             |
++---------------------+--------------------------------------+---------------------+
+| telco-data-pipeline | eb70ce7d-04a8-4803-8bc8-4194d5a7bff2 | 2026-12-19 06:32:27 |
++---------------------+--------------------------------------+---------------------+
+
+DEPLOYMENTS  (POST /deployments/filter)
++---------------------------+---------------------+------------------+--------+--------+
+| name                      | flow                | schedule         | paused | status |
++---------------------------+---------------------+------------------+--------+--------+
+| data-pipeline-every-3-min | telco-data-pipeline | cron */3 * * * * | False  | READY  |
++---------------------------+---------------------+------------------+--------+--------+
+
+LAST 10 FLOW RUNS  (POST /flow_runs/filter)
++---------------------+---------------------+---------------------------+-----------+---------------------+---------------------+----------+
+| run name            | flow                | deployment                | state     | started             | ended               | duration |
++---------------------+---------------------+---------------------------+-----------+---------------------+---------------------+----------+
+| free-porpoise       | telco-data-pipeline | data-pipeline-every-3-min | Completed | 2026-12-19 06:45:04 | 2026-12-19 06:45:23 | 18.4s    |
+| refreshing-elephant | telco-data-pipeline | data-pipeline-every-3-min | Completed | 2026-12-19 06:42:01 | 2026-12-19 06:42:10 | 9.0s     |
+| orange-spaniel      | telco-data-pipeline | -                         | Completed | 2026-12-19 06:33:04 | 2026-12-19 06:33:11 | 6.9s     |
+| notorious-jaybird   | telco-data-pipeline | -                         | Completed | 2026-12-19 06:32:28 | 2026-12-19 06:32:36 | 8.0s     |
++---------------------+---------------------+---------------------------+-----------+---------------------+---------------------+----------+
+
+LOGS FOR RUN 'free-porpoise'  (POST /logs/filter, first 15)
++---------------------+-------+--------------------------------------------------------------------------------------------+
+| time                | level | message                                                                                    |
++---------------------+-------+--------------------------------------------------------------------------------------------+
+| 2026-12-19 06:44:55 | INFO  | Runner 'data-pipeline-every-3-min' submitting flow run '01a28d08-2305-7574-9a8d-064c1318e6 |
+| 2026-12-19 06:45:02 | INFO  | Completed submission of flow run '01a28d08-2305-7574-9a8d-064c1318e665'                    |
+| 2026-12-19 06:45:04 | INFO  | Beginning flow run 'free-porpoise' for flow 'telco-data-pipeline'                          |
+| 2026-12-19 06:45:06 | INFO  | Ingested 7043 rows x 21 columns, SHA256 verified                                           |
+| 2026-12-19 06:45:06 | INFO  | Finished in state Completed()                                                              |
+| 2026-12-19 06:45:07 | INFO  | Cleaning report: {'rows': 7043, 'total_charges_filled': 11, 'duplicate_ids_removed': 0, 's |
+| 2026-12-19 06:45:07 | INFO  | Dropped customerID from cleaned data                                                       |
+| 2026-12-19 06:45:07 | INFO  | Missing values per column before imputation: {'customerID': 0, 'gender': 0, 'SeniorCitizen |
+| 2026-12-19 06:45:07 | INFO  | Model-ready data: 7043 rows x 24 columns                                                   |
+| 2026-12-19 06:45:07 | INFO  | Finished in state Completed()                                                              |
+| 2026-12-19 06:45:22 | INFO  | Churn rate: 26.5%                                                                          |
+| 2026-12-19 06:45:22 | INFO  | Data types: feature dtype gender object SeniorCitizen int64 Partner object Dependents obje |
+| 2026-12-19 06:45:22 | INFO  | Strongest categorical link with churn: Contract (Cramer's V 0.41)                          |
+| 2026-12-19 06:45:22 | INFO  | Saved 13 charts and 11 tables under reports/                                               |
+| 2026-12-19 06:45:22 | INFO  | Published Prefect artifact: telco-eda-summary                                              |
++---------------------+-------+--------------------------------------------------------------------------------------------+

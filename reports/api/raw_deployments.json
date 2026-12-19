@@ -1,0 +1,63 @@
+{
+  "method": "POST",
+  "url": "http://127.0.0.1:4200/api/deployments/filter",
+  "request": {
+    "sort": "NAME_ASC",
+    "limit": 50
+  },
+  "response": [
+    {
+      "id": "0d006c31-4aad-4478-8056-096146d2a257",
+      "created": "2026-12-19T06:40:48.160145Z",
+      "updated": "2026-12-19T06:46:58.175000Z",
+      "name": "data-pipeline-every-3-min",
+      "version": "9bf55b52",
+      "description": "None",
+      "flow_id": "eb70ce7d-04a8-4803-8bc8-4194d5a7bff2",
+      "paused": false,
+      "schedules": [
+        {
+          "id": "a34b3620-2d6d-45c0-9cf2-e216332af5ab",
+          "created": "2026-12-19T06:40:48.253099Z",
+          "updated": "2026-12-19T06:40:48.253099Z",
+          "deployment_id": "0d006c31-4aad-4478-8056-096146d2a257",
+          "schedule": {
+            "cron": "*/3 * * * *",
+            "timezone": null,
+            "day_or": true
+          },
+          "active": true,
+          "max_scheduled_runs": null,
+          "parameters": {},
+          "slug": null
+        }
+      ],
+      "concurrency_limit": null,
+      "global_concurrency_limit": null,
+      "concurrency_options": null,
+      "job_variables": {},
+      "parameters": {},
+      "tags": [],
+      "labels": {
+        "prefect.flow.id": "eb70ce7d-04a8-4803-8bc8-4194d5a7bff2"
+      },
+      "work_queue_name": null,
+      "last_polled": "2026-12-19T06:46:58.173927Z",
+      "parameter_openapi_schema": {
+        "title": "Parameters",
+        "type": "object",
+        "properties": {}
+      },
+      "path": ".",
+      "pull_steps": [],
+      "entrypoint": "flows\\data_pipeline.py:data_pipeline",
+      "storage_document_id": null,
+      "infrastructure_document_id": null,
+      "created_by": null,
+      "updated_by": null,
+      "work_pool_name": null,
+      "status": "READY",
+      "enforce_parameter_schema": true
+    }
+  ]
+}
