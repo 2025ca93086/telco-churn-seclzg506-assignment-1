@@ -1,0 +1,18 @@
+{
+  "method": "POST",
+  "url": "http://127.0.0.1:4200/api/flows/filter",
+  "request": {
+    "sort": "NAME_ASC",
+    "limit": 50
+  },
+  "response": [
+    {
+      "id": "eb70ce7d-04a8-4803-8bc8-4194d5a7bff2",
+      "created": "2026-12-19T06:32:27.950519Z",
+      "updated": "2026-12-19T06:32:27.950519Z",
+      "name": "telco-data-pipeline",
+      "tags": [],
+      "labels": {}
+    }
+  ]
+}
